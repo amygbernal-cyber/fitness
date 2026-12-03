@@ -1,5 +1,5 @@
-import { firebaseConfig } from "./firebase-config.js";
-import { QUOTES } from "./quotes.js";
+import { firebaseConfig } from "./firebase-config.js?v=4";
+import { QUOTES } from "./quotes.js?v=4";
 
 const YEAR = 2026, MONTH = 11; // December (0-based)
 const DAYS = 31, GOAL = 30;
