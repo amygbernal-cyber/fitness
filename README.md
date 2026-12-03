@@ -8,6 +8,7 @@ Tap a day to log a workout by hand, or import a Peloton workouts export (.csv).
 - `app.js` – calendar logic, Peloton CSV import, storage
 - `firebase-config.js` – your Firebase web config (shared mode)
 - `firestore.rules` – database rules to paste into Firebase
+- `quotes.js` – the quotes shown after each logged workout; add your favorite instructor quotes there
 
 ## Turn on shared saving (Firebase, free)
 1. Go to https://console.firebase.google.com and choose **Create a project** (Analytics can be off).
