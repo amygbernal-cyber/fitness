@@ -1,4 +1,5 @@
 import { firebaseConfig } from "./firebase-config.js";
+import { QUOTES } from "./quotes.js";
 
 const YEAR = 2026, MONTH = 11; // December (0-based)
 const DAYS = 31, GOAL = 30;
@@ -96,7 +97,7 @@ function renderGrid() {
     }
     const cls = "day" + (d === today ? " today" : "") + (d > today ? " future" : "") + (allDone ? " all" : "");
     const label = `December ${d}: ` + [0, 1, 2].map((p) => `${nameOf(p)} ${isDone(k, p) ? "done" : minutes(k, p) ? minutes(k, p) + " minutes" : "not yet"}`).join(", ");
-    grid.append(h("button", { class: cls, type: "button", "aria-label": label, onclick: () => openDay(k) },
+    grid.append(h("button", { class: cls, type: "button", "data-date": k, "aria-label": label, onclick: () => openDay(k) },
       h("div", { class: "num" }, h("b", { text: String(d) }), allDone ? h("span", { class: "all3", text: "All 3 ✓" }) : null),
       chips));
   }
@@ -105,7 +106,7 @@ function renderGrid() {
 }
 
 function renderAll() {
-  renderBoard(); renderGrid();
+  renderBoard(); renderStats(); renderGrid();
   if (sheetMode === "day") renderDaySheet();
   if (sheetMode === "peloton") renderPelotonSheet();
 }
@@ -135,7 +136,7 @@ function renderDaySheet() {
              : h("span", { class: "pill no", text: m ? `${m} of ${GOAL} min` : "Not yet" })),
       e.workouts.length ? list : null,
       h("div", { class: "addrow" }, typeSel, minIn, h("span", { class: "quick", text: "min" }),
-        h("button", { class: "btn addbtn", type: "button", onclick: () => addWorkout(openDate, p, typeSel.value, Number(minIn.value)), text: done ? "Add another" : "Mark complete" }))));
+        h("button", { class: "btn addbtn", type: "button", onclick: (ev) => addWorkout(openDate, p, typeSel.value, Number(minIn.value), ev.currentTarget), text: done ? "Add another" : "Mark complete" }))));
   }
 }
 
@@ -233,11 +234,124 @@ function write(id, body) {
   });
 }
 function applyLocal(date, p, workouts) { logs[docId(date, p)] = { date, person: p, workouts }; renderAll(); }
-async function addWorkout(date, p, type, mins) {
+async function addWorkout(date, p, type, mins, btn) {
   if (!(mins > 0 && mins <= 600)) { setStatus("Enter minutes between 1 and 600.", true); return; }
+  const before = minutes(date, p);
+  const origin = btn ? btn.getBoundingClientRect() : null;
   const workouts = entry(date, p).workouts.concat({ id: "m-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, minutes: Math.round(mins), title: "", source: "manual" });
   applyLocal(date, p, workouts);
+  const after = before + Math.round(mins);
+  celebrate(p, date, before < GOAL && after >= GOAL, origin);
+  showCheer(p, date, before < GOAL && after >= GOAL ? `${nameOf(p)} hit ${GOAL}!` : `${nameOf(p)}: +${Math.round(mins)} min ${type.toLowerCase()}`);
   try { await write(docId(date, p), { date, person: p, workouts }); setStatus(`Saved ${nameOf(p)}'s ${type.toLowerCase()}.`); } catch {}
+}
+
+// ---------- celebration ----------
+const reduceMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function pulse(el) { if (!el) return; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+function celebrate(p, date, big, origin) {
+  pulse(document.querySelector(`.day[data-date="${date}"]`));
+  pulse(document.querySelector(`.card.p${p}`));
+  if (reduceMotion()) return;
+  const css = getComputedStyle(document.documentElement);
+  const colors = [css.getPropertyValue(`--p${p}`).trim(), css.getPropertyValue("--accent").trim(), "#ffffff"];
+  if (big) colors.push(css.getPropertyValue(`--p${(p + 1) % 3}`).trim(), css.getPropertyValue(`--p${(p + 2) % 3}`).trim());
+  const cv = document.createElement("canvas");
+  cv.className = "confetti"; cv.setAttribute("aria-hidden", "true");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  document.body.append(cv);
+  const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+  const ox = origin ? origin.left + origin.width / 2 : innerWidth / 2;
+  const oy = origin ? origin.top + origin.height / 2 : innerHeight / 2;
+  const n = big ? 160 : 60;
+  const parts = Array.from({ length: n }, () => {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * (big ? Math.PI * 1.6 : Math.PI);
+    const v = (big ? 9 : 6) + Math.random() * (big ? 9 : 5);
+    return { x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.4,
+      w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, c: colors[(Math.random() * colors.length) | 0], star: Math.random() < 0.18 };
+  });
+  const t0 = performance.now(), life = big ? 2600 : 1600;
+  (function frame(t) {
+    const k = (t - t0) / life;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const q of parts) {
+      q.vy += 0.32; q.vx *= 0.985; q.vy *= 0.985; q.x += q.vx; q.y += q.vy; q.r += q.vr;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k * k); ctx.translate(q.x, q.y); ctx.rotate(q.r);
+      ctx.fillStyle = q.c; ctx.shadowColor = q.c; ctx.shadowBlur = 8;
+      if (q.star) { ctx.beginPath(); ctx.arc(0, 0, q.h * 0.8, 0, Math.PI * 2); ctx.fill(); }
+      else ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h);
+      ctx.restore();
+    }
+    if (k < 1) requestAnimationFrame(frame); else cv.remove();
+  })(t0);
+}
+
+// ---------- quote card ----------
+let quoteIdx = Math.floor(Math.random() * QUOTES.length), cheerTimer = null;
+function showCheer(p, date, headline) {
+  if (!QUOTES.length) return;
+  quoteIdx = (quoteIdx + 1 + Math.floor(Math.random() * (QUOTES.length - 1))) % QUOTES.length;
+  const q = QUOTES[quoteIdx];
+  const box = $("cheer");
+  box.className = `cheer p${p}`;
+  box.replaceChildren(
+    h("div", { class: "cheer-head" },
+      h("span", { class: "cheer-title", text: headline }),
+      h("button", { class: "x", type: "button", "aria-label": "Close quote", onclick: hideCheer, text: "×" })),
+    h("blockquote", { class: "cheer-quote", text: `“${q.text}”` }),
+    q.by ? h("div", { class: "cheer-by", text: `— ${q.by}` }) : null);
+  box.hidden = false;
+  clearTimeout(cheerTimer);
+  cheerTimer = setTimeout(hideCheer, 9000);
+}
+function hideCheer() { clearTimeout(cheerTimer); $("cheer").hidden = true; }
+$("cheer").addEventListener("mouseenter", () => clearTimeout(cheerTimer));
+$("cheer").addEventListener("mouseleave", () => { cheerTimer = setTimeout(hideCheer, 4000); });
+
+// ---------- head-to-head stats ----------
+function personStats(p) {
+  const today = Math.min(todayInDec(), DAYS);
+  let done = 0, total = 0, active = 0, best = 0, run = 0, peloton = 0, week = 0;
+  const byType = {};
+  const todayDow = today >= 1 ? new Date(YEAR, MONTH, today).getDay() : 0;
+  const weekStart = today - todayDow;
+  for (let d = 1; d <= DAYS; d++) {
+    const k = dateKey(d), m = minutes(k, p);
+    total += m; if (m) active++;
+    if (m >= GOAL) { done++; run++; best = Math.max(best, run); } else if (d <= today) run = 0;
+    if (d >= weekStart && d <= today) week += m;
+    for (const w of entry(k, p).workouts) { byType[w.type] = (byType[w.type] || 0) + (w.minutes || 0); if (w.source === "peloton") peloton++; }
+  }
+  let streak = 0, d = today;
+  if (d >= 1 && !isDone(dateKey(d), p)) d--;
+  while (d >= 1 && isDone(dateKey(d), p)) { streak++; d--; }
+  const fav = Object.entries(byType).sort((a, b) => b[1] - a[1])[0];
+  return { done, streak, best, total, week, avg: active ? Math.round(total / active) : 0, fav: fav ? fav[0] : "", peloton };
+}
+function renderStats() {
+  const S = [0, 1, 2].map(personStats);
+  const rows = [
+    ["Days at 30", "done", (v) => `${v}`],
+    ["Current streak", "streak", (v) => `${v} day${v === 1 ? "" : "s"}`],
+    ["Longest streak", "best", (v) => `${v} day${v === 1 ? "" : "s"}`],
+    ["This week", "week", (v) => `${v} min`],
+    ["Total minutes", "total", (v) => `${v.toLocaleString()} min`],
+    ["Average active day", "avg", (v) => `${v} min`],
+    ["Peloton classes", "peloton", (v) => `${v}`],
+    ["Favorite workout", "fav", (v) => v || "—"],
+  ];
+  const tbl = h("table", { class: "h2h" },
+    h("thead", null, h("tr", null, h("th", { scope: "col", text: "" }),
+      [0, 1, 2].map((p) => h("th", { scope: "col", class: `p${p}` }, h("span", { class: "swatch" }), h("span", { text: nameOf(p) }))))),
+    h("tbody", null, rows.map(([label, key, fmt]) => {
+      const vals = S.map((s) => s[key]);
+      const numeric = typeof vals[0] === "number";
+      const top = numeric ? Math.max(...vals) : null;
+      return h("tr", null, h("th", { scope: "row", text: label }),
+        vals.map((v, p) => h("td", { class: `p${p}` + (numeric && top > 0 && v === top ? " lead" : "") }, fmt(v))));
+    })));
+  $("stats").replaceChildren(h("div", { class: "h2h-wrap" }, tbl));
 }
 async function removeWorkout(date, p, wid) {
   const workouts = entry(date, p).workouts.filter((w) => w.id !== wid);
@@ -254,7 +368,7 @@ async function importFresh(fresh, p) {
   });
   renderAll();
   const res = await Promise.allSettled(jobs);
-  if (!res.some((r) => r.status === "rejected")) { setStatus(`Imported ${fresh.length} Peloton workout${fresh.length === 1 ? "" : "s"} for ${nameOf(p)}.`); closeSheet(); }
+  if (!res.some((r) => r.status === "rejected")) { setStatus(`Imported ${fresh.length} Peloton workout${fresh.length === 1 ? "" : "s"} for ${nameOf(p)}.`); closeSheet(); celebrate(p, fresh[fresh.length - 1].date, true, null); showCheer(p, fresh[fresh.length - 1].date, `${nameOf(p)} imported ${fresh.length} Peloton workout${fresh.length === 1 ? "" : "s"}`); }
 }
 let nameBusy = Promise.resolve();
 function saveName(p, v) {
