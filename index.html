@@ -147,6 +147,48 @@ header { display: flex; flex-wrap: wrap; align-items: end; justify-content: spac
 .p1 { --pc: var(--p1); --pcs: var(--p1-soft); }
 .p2 { --pc: var(--p2); --pcs: var(--p2-soft); }
 
+/* head to head */
+.sec-title { font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 1.6rem; text-transform: uppercase; margin: 0 0 10px; letter-spacing: .01em; }
+.h2h-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.h2h { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; min-width: 420px; }
+.h2h th, .h2h td { padding: 9px 14px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.h2h tbody tr:last-child th, .h2h tbody tr:last-child td { border-bottom: 0; }
+.h2h thead th { font-family: var(--f-display); font-weight: 700; font-size: 1.15rem; text-transform: uppercase; letter-spacing: .03em; color: var(--pc, var(--muted)); }
+.h2h thead th .swatch { display: inline-block; width: 9px; height: 9px; margin-right: 7px; vertical-align: 1px; background: var(--pc); color: var(--pc); }
+.h2h tbody th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.h2h td { font-family: var(--f-mono); font-size: 13.5px; color: var(--fg); }
+.h2h td.lead { color: var(--pc); font-weight: 700; text-shadow: 0 0 10px color-mix(in srgb, var(--pc) 60%, transparent); }
+.h2h td.lead::after { content: "▲"; font-size: 9px; margin-left: 6px; vertical-align: 2px; }
+
+/* celebration */
+.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; }
+@media (prefers-reduced-motion: no-preference) {
+  .pop { animation: pop .7s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes pop {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.06); box-shadow: 0 0 0 2px var(--accent), 0 0 32px rgba(255, 225, 77, .6); }
+    100% { transform: scale(1); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop { outline: 2px solid var(--accent); outline-offset: -2px; }
+}
+
+/* quote card */
+.cheer { position: fixed; z-index: 35; left: 50%; transform: translateX(-50%);
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: min(520px, calc(100vw - 32px));
+  background: var(--surface); border: 1px solid var(--pc); border-radius: 16px; padding: 14px 16px 16px;
+  box-shadow: var(--shadow), 0 0 30px -6px var(--pc); display: grid; gap: 8px; }
+.cheer-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cheer-title { font-family: var(--f-display); font-weight: 800; font-style: italic; font-size: 1.35rem; text-transform: uppercase; color: var(--pc); text-shadow: 0 0 12px color-mix(in srgb, var(--pc) 55%, transparent); }
+.cheer .x { width: 30px; height: 30px; font-size: 16px; }
+.cheer-quote { margin: 0; font-size: 1.12rem; line-height: 1.4; font-weight: 500; text-wrap: balance; }
+.cheer-by { font-size: 12.5px; color: var(--muted); letter-spacing: .02em; }
+@media (prefers-reduced-motion: no-preference) {
+  .cheer:not([hidden]) { animation: cheer-in .45s cubic-bezier(.2, 1.4, .4, 1); }
+  @keyframes cheer-in { from { transform: translate(-50%, 24px) scale(.96); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+}
+
 @media (max-width: 760px) {
   .board { grid-template-columns: minmax(0, 1fr); }
   .day { min-height: 64px; padding: 5px; gap: 4px; }
@@ -181,6 +223,11 @@ header { display: flex; flex-wrap: wrap; align-items: end; justify-content: spac
 
   <section class="board" id="board" aria-label="Scoreboard"></section>
 
+  <section class="stats-sec" aria-labelledby="h2h-title">
+    <h2 class="sec-title" id="h2h-title">Head to head</h2>
+    <div id="stats"></div>
+  </section>
+
   <section class="cal" aria-label="December 2026">
     <div class="dow"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div>
     <div class="grid" id="grid"></div>
@@ -196,6 +243,8 @@ header { display: flex; flex-wrap: wrap; align-items: end; justify-content: spac
 <div class="scrim" id="scrim" hidden>
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></div>
 </div>
+
+<div class="cheer" id="cheer" role="status" aria-live="polite" hidden></div>
 
 <script type="module" src="app.js"></script>
 </body>
